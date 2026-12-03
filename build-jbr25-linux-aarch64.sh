@@ -231,8 +231,8 @@ EOF
 				--with-vulkan \
 				--with-vulkan-include="$vulkan_headers/include" \
 				--with-vulkan-shader-compiler=glslangValidator \
-				--with-extra-cflags="--sysroot=$sysroot -ffile-prefix-map=$out_path/=" \
-				--with-extra-cxxflags="--sysroot=$sysroot -ffile-prefix-map=$out_path/=" \
+				--with-extra-cflags="--sysroot=$sysroot $repro_prefix_map_flags" \
+				--with-extra-cxxflags="--sysroot=$sysroot $repro_prefix_map_flags" \
 				--with-extra-ldflags="--sysroot=$sysroot" \
 				AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CXXFILT=llvm-cxxfilt WAYLAND_SCANNER="$host_tools/usr/bin/wayland-scanner" \
 				BUILD_CC="$cross_bin/host-clang" \
@@ -258,6 +258,7 @@ EOF
 
 	rm -rf "$dist_dir"/{jdk.zip,jdk-debuginfo.zip,jdk-runtime.zip,build.log,configure.log}
 	rm -rf "$build_dir/images/jdk/demo" "$build_dir/images/jdk/man"
+	verifyNoLeakedBuildPaths "$build_dir/images/jdk" "$top" "$out_path"
 	normalize_diz_archives "$build_dir/images/jdk" "$SOURCE_DATE_EPOCH"
 	zip_image "$build_dir/images/jdk" "$dist_dir/jdk.zip" "$SOURCE_DATE_EPOCH" -x '*.diz'
 	zip_image "$build_dir/images/jdk" "$dist_dir/jdk-debuginfo.zip" "$SOURCE_DATE_EPOCH" -i '*.diz'
@@ -313,6 +314,7 @@ echo "Creating java runtime ...."
 	grep -v "^JAVA_VERSION" "${jbr_jdk_dir}/release" | grep -v "^MODULES" >>"${runtime_image_dir}/release"
 	cp "${runtime_image_dir}/release" "${dist_dir}"
 
+	verifyNoLeakedBuildPaths "${runtime_image_dir}" "$top" "$out_path"
 	zip_image "${runtime_image_dir}" "${dist_dir}/jdk-runtime.zip" "$SOURCE_DATE_EPOCH"
 	echo "Java Runtime Done"
 )

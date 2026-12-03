@@ -93,8 +93,8 @@ else
      --with-sysroot="$sysroot" \
      --with-stdc++lib=static \
      --with-toolchain-type=clang \
-     --with-extra-cflags="-mmacosx-version-min=11.0 -ffile-prefix-map=$out_path/=" \
-     --with-extra-cxxflags="-mmacosx-version-min=11.0 -ffile-prefix-map=$out_path/="
+     --with-extra-cflags="-mmacosx-version-min=11.0 $repro_prefix_map_flags" \
+     --with-extra-cxxflags="-mmacosx-version-min=11.0 $repro_prefix_map_flags"
   )
 
   echo "Configure done"
@@ -110,6 +110,7 @@ else
   verifyCdsArchives "$bundle_dir/Contents/Home"
   runJavaSmokeTest "$bundle_dir/Contents/Home" -Djava.awt.headless=true
   rm -rf "$bundle_dir/Contents/Home/demo" "$bundle_dir/Contents/Home/man"
+  verifyNoLeakedBuildPaths "$bundle_dir" "$top" "$out_path"
   normalize_diz_archives "$bundle_dir" "$SOURCE_DATE_EPOCH"
   zip_image "$bundle_dir" "$dist_dir/jdk.zip" "$SOURCE_DATE_EPOCH" -x '*.diz'
   zip_image "$bundle_dir" "$dist_dir/jdk-debuginfo.zip" "$SOURCE_DATE_EPOCH" -i '*.diz'
@@ -156,6 +157,7 @@ echo "Creating java runtime ...."
   ditto ${jbr_jdk_dir}/Contents/MacOS ${runtime_image_dir}/Contents/MacOS
   ditto ${jbr_jdk_dir}/Contents/Info.plist ${runtime_image_dir}/Contents/Info.plist
 
+  verifyNoLeakedBuildPaths "${runtime_image_dir}" "$top" "$out_path"
   zip_image "${runtime_image_dir}" "${dist_dir}/jdk-runtime.zip" "$SOURCE_DATE_EPOCH"
   echo "Java Runtime Done"
 )

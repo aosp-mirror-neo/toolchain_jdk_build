@@ -3,9 +3,10 @@ set -o pipefail
 
 case $(uname) in
   Darwin)
-   # Darwin does not have realpath.
+   # Darwin does not have realpath. Use pwd -P so symlinked paths such as
+   # /tmp -> /private/tmp match the physical paths recorded by the compiler.
    realpath() {
-     cd $1 && pwd
+     (cd "$1" && pwd -P)
    }
    ;;
 esac
@@ -464,6 +465,51 @@ function verifyMaxGlibcSymbolVersion() {
   echo "$image: all glibc symbol versions are GLIBC_$max_allowed or older"
 }
 
+# Fails if any file in the image (including files packed inside .diz debuginfo
+# archives) embeds any of the given build-machine paths (such as $top or
+# $out_path), which would break cross-checkout or cross-out-dir reproducibility.
+#   $1 image, $2... paths that must not appear in the image
+function verifyNoLeakedBuildPaths() {
+  local -r image=${1%/}
+  shift
+  if [[ ! -d "$image" ]]; then
+    echo "$image does not exist"
+    exit 2
+  fi
+  local -a patterns=()
+  local p hit diz leaks=""
+  for p in "$@"; do
+    [[ -n "$p" ]] && patterns+=(-e "$p")
+  done
+  if (( ${#patterns[@]} == 0 )); then
+    echo "verifyNoLeakedBuildPaths: no forbidden paths given"
+    exit 7
+  fi
+
+  while IFS= read -r hit; do
+    [[ -n "$hit" ]] && leaks+="${hit#$image/}"$'\n'
+  done < <(find "$image" -type f ! -name '*.diz' \
+    -exec env LC_ALL=C grep -a -l -F "${patterns[@]}" {} + || true)
+
+  local -r tmp=$(mktemp -d)
+  while IFS= read -r -d '' diz; do
+    rm -rf "$tmp/diz" && mkdir "$tmp/diz"
+    unzip -q "$diz" -d "$tmp/diz"
+    while IFS= read -r hit; do
+      [[ -n "$hit" ]] && leaks+="${diz#$image/}:${hit#$tmp/diz/}"$'\n'
+    done < <(find "$tmp/diz" -type f \
+      -exec env LC_ALL=C grep -a -l -F "${patterns[@]}" {} + || true)
+  done < <(find "$image" -type f -name '*.diz' -print0)
+  rm -rf "$tmp"
+
+  if [[ -n "$leaks" ]]; then
+    echo "$image embeds build paths ($*):"
+    printf "%s" "$leaks" | sort
+    exit 7
+  fi
+  echo "$image: no leaked build paths"
+}
+
 # Zips a directory so that the archive depends only on the directory's
 # content: file timestamps are first set to the given time (zip stores them,
 # in local time, hence UTC), entries are added in sorted order rather than in
@@ -563,12 +609,14 @@ case $(uname) in
     declare -r clang_bin="$top/prebuilts/clang/host/linux-x86/clang-r614150/bin"
     declare -r m4_bin="$top/prebuilts/build-tools/linux-x86/bin/m4"
     declare -r sysroot="$out_path/sysroot"
+    declare -r repro_prefix_map_flags="-ffile-prefix-map=$out_path/= -ffile-prefix-map=$top/prebuilts/=prebuilts/"
     ;;
   Darwin)
     declare -r clang_bin="$top/prebuilts/clang/host/darwin-x86/clang-r614150/bin"
     # Universal binary (x86_64 and arm64).
     declare -r m4_bin="$top/prebuilts/build-tools/darwin-x86/bin/m4"
     declare -r sysroot=$(xcrun --show-sdk-path)
+    declare -r repro_prefix_map_flags="-ffile-prefix-map=$out_path/="
     ;;
   CYGWIN*) # Windows Cygwin
     ;;
