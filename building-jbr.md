@@ -40,7 +40,7 @@ Every script checks what can be checked without running the image; the native bu
 | CPU architecture of the binaries | `verifyLinuxBinaryCpuArchitecture`, `verifyMacBinaryCpuArchitecture`, `verifyWindowsImageCpuArchitecture` | bundled libs | yes | yes | `bin/java` | `bin/java` | all PE files | all PE files |
 | Headless-only image | `verifyHeadlessImage` | | | yes | | | | |
 | No leaked build-machine paths (`$top`, `$out_path`) in images or `.diz` debuginfo | `verifyNoLeakedBuildPaths` | JDK + runtime | JDK + runtime | JDK + runtime | JDK + runtime | JDK + runtime | | |
-| `java -version` and `TestAwt.java` | `runJavaSmokeTest` | JDK + runtime (headless) | | | JDK + runtime (headless) | | JDK + runtime | runtime, on ARM64 hosts only |
+| `java -version` and `TestAwt.java` | `runJavaSmokeTest` | JDK + runtime (headless) | | | JDK + runtime (headless) | | JDK + runtime (headful) | runtime (headful), on ARM64 hosts only |
 | Default CDS archives map (`-Xshare:on`) | `verifyCdsArchives` | JDK image | | | JDK image | | JDK image | |
 
 The cross builds (linux-aarch64, musl, mac-x64, which is built on arm64 Macs, and win-aarch64 on the x64 CI hosts) cannot execute what they produce, so their images are not smoke tested on the build host; their JDK images also have no default CDS archives (section 4.6).

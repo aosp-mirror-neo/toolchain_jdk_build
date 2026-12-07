@@ -14,11 +14,29 @@
  * limitations under the License.
  */
 
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 
 public class TestAwt {
     public static void main(String[] args) {
         Toolkit.getDefaultToolkit();
+        if (!Boolean.getBoolean("java.awt.headless")) {
+            if (GraphicsEnvironment.isHeadless()) {
+                throw new AssertionError("GraphicsEnvironment.isHeadless() returned true");
+            }
+            GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+            if (ge.isHeadlessInstance()) {
+                throw new AssertionError("GraphicsEnvironment.isHeadlessInstance() returned true");
+            }
+            GraphicsDevice[] screens = ge.getScreenDevices();
+            if (screens.length == 0) {
+                throw new AssertionError("No screen devices detected");
+            }
+            if (ge.getDefaultScreenDevice() == null) {
+                throw new AssertionError("Default screen device is null");
+            }
+        }
         System.out.println("success");
     }
 }
